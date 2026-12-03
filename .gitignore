@@ -34,3 +34,11 @@ annexV.MD
 
 # Copied from node_modules by apps/web/scripts/copy-ocr-assets.mjs on every dev and build.
 apps/web/public/ocr/
+
+# Copied and fetched by apps/web/scripts/copy-mediapipe-assets.mjs on every dev and build.
+apps/web/public/mediapipe/
+e2e/.auth
+playwright-report
+test-results
+blob-report
+allure-results

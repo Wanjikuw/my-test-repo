@@ -5,8 +5,8 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "node scripts/copy-ocr-assets.mjs && next dev",
-    "build": "node scripts/copy-ocr-assets.mjs && next build",
+    "dev": "node scripts/copy-ocr-assets.mjs && node scripts/copy-mediapipe-assets.mjs && next dev",
+    "build": "node scripts/copy-ocr-assets.mjs && node scripts/copy-mediapipe-assets.mjs && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",

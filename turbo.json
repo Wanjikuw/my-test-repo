@@ -16,7 +16,7 @@
         "SENTRY_ENVIRONMENT",
         "VERCEL_ENV"
       ],
-      "outputs": [".next/**", "dist/**", "public/ocr/**", "!.next/cache/**"]
+      "outputs": [".next/**", "dist/**", "public/ocr/**", "public/mediapipe/**", "!.next/cache/**"]
     },
     "dev": {
       "cache": false,

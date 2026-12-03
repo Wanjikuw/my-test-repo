@@ -15,6 +15,9 @@ import { ProfileSync } from './profile-sync';
 const SkinTypeQuiz = dynamic(() => import('./skin-type-quiz').then((m) => m.SkinTypeQuiz), {
   ssr: false,
 });
+const SkinPhotoHint = dynamic(() => import('./skin-photo-hint').then((m) => m.SkinPhotoHint), {
+  ssr: false,
+});
 
 const SKIN_TYPES: SkinType[] = ['normal', 'dry', 'oily', 'combination', 'sensitive'];
 
@@ -70,6 +73,7 @@ export function ProfileControls() {
   } = useProfile();
   const [draft, setDraft] = useState('');
   const [quizOpen, setQuizOpen] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
 
   const submitAllergy = () => {
     addAllergy(draft);
@@ -93,16 +97,25 @@ export function ProfileControls() {
             </Chip>
           ))}
         </div>
-        {!quizOpen && (
-          <button
-            type="button"
-            onClick={() => setQuizOpen(true)}
-            className="mt-3 text-sm text-muted underline underline-offset-4 hover:text-ink"
-          >
-            {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
-          </button>
+        {!quizOpen && !hintOpen && (
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setQuizOpen(true)}
+              className="text-sm text-muted underline underline-offset-4 hover:text-ink"
+            >
+              {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setHintOpen(true)}
+              className="text-sm text-muted underline underline-offset-4 hover:text-ink"
+            >
+              Try a photo hint (experimental)
+            </button>
+          </div>
         )}
-        {skinType === null && !quizOpen && (
+        {skinType === null && !quizOpen && !hintOpen && (
           <p className="mt-2 text-xs text-muted">
             Unanswered. Without a skin type, skin-specific warnings cannot be given.
           </p>
@@ -110,6 +123,7 @@ export function ProfileControls() {
       </fieldset>
 
       {quizOpen && <SkinTypeQuiz onClose={() => setQuizOpen(false)} />}
+      {hintOpen && <SkinPhotoHint onClose={() => setHintOpen(false)} />}
 
       {(skinType === 'sensitive' || sensitivityIssues.length > 0) && (
         <fieldset>
