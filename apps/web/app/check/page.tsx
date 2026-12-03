@@ -204,6 +204,11 @@ export default function CheckPage() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-3 text-xs text-muted">
+                Redness and reactions have many causes, and Angalia cannot tell which ingredient is
+                responsible. Patch-test a new product on a small area first, and see a doctor if a
+                reaction lasts.
+              </p>
             </section>
           )}
 

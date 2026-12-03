@@ -7,6 +7,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/.next/**',
       '**/public/ocr/**',
+      '**/public/mediapipe/**',
       '**/.turbo/**',
       '**/node_modules/**',
       '**/coverage/**',

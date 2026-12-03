@@ -94,13 +94,18 @@ export function ProfileControls() {
           ))}
         </div>
         {!quizOpen && (
-          <button
-            type="button"
-            onClick={() => setQuizOpen(true)}
-            className="mt-3 text-sm text-muted underline underline-offset-4 hover:text-ink"
-          >
-            {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
-          </button>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setQuizOpen(true)}
+              className="min-h-11 text-left text-sm text-muted underline underline-offset-4 hover:text-ink"
+            >
+              {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
+            </button>
+            <p className="text-xs text-muted">
+              Eight short questions, then an optional camera check. Nothing is sent or kept.
+            </p>
+          </div>
         )}
         {skinType === null && !quizOpen && (
           <p className="mt-2 text-xs text-muted">

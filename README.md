@@ -19,8 +19,18 @@ flowchart LR
   A -->|barcode| O[Open Beauty Facts]
 ```
 
-Photographs never leave the device: the text is read in the browser, and only the text is sent
-to the API. The API stores nothing about a request.
+Photographs are read on the device first, and only the text is sent to the API. If that fails,
+the person can choose to send the photo through the API to OCR.space (`OCR_SPACE_API_KEY`,
+optional, see section 3). The API stores nothing about a request.
+
+"Find my skin type" combines eight questions with an optional camera check. The check runs only in
+the browser with MediaPipe's face landmarker (runtime and model served from `/mediapipe`, copied or
+fetched by `apps/web/scripts/copy-mediapipe-assets.mjs`). It estimates forehead, nose and cheek
+shine and cheek redness with unvalidated thresholds, and `apps/web/lib/skin-analysis.ts` weighs it
+against the answers: the answers lead, and the photo can confirm them, settle a close call, or be
+shown as a disagreement. The photo is never sent anywhere, redness is only offered as a reaction
+the person may add, and nothing is stored until they accept a result. It cannot tell dry from
+normal skin and cannot detect allergies.
 
 ## Data and attribution
 
@@ -214,10 +224,15 @@ closed until it is marked public. Set this up once per Supabase project:
    only their own account (and, by cascade, their profile). Without it the "Delete my account"
    button reports that deletion is not available yet and deletes nothing.
 
-### 3. Model providers (none)
+### 3. Model providers (none) and the online reader
 
-No third-party AI service is used. Photographs are read on the device, and there is nothing to
-configure here. Upstash Redis was dropped for the same reason: there is no background work.
+No AI model is used. Photographs are read on the device. Upstash Redis was dropped because
+there is no background work.
+
+Optional: set `OCR_SPACE_API_KEY` on Render (a free key from ocr.space) to enable the "online
+reader", offered only after the on-device reader fails and only if the person presses "Send this
+photo". It is rate limited to 5 a minute per caller and 400 a day in total, under the free plan's
+500 a day. Without the key the route answers 503 and the button reports it is not available.
 
 ### 4. Sentry
 

@@ -14,12 +14,19 @@ describe('skin type quiz', () => {
     expect(html).toContain('Skip');
     expect(html).not.toContain('Back');
   });
+
+  it('offers the camera check as a second, optional step', () => {
+    const html = renderToStaticMarkup(<SkinTypeQuiz onClose={() => {}} />);
+    expect(html).toContain('Step 1 of 2');
+    expect(html).toContain('Go straight to the camera check');
+  });
 });
 
 describe('profile controls', () => {
   it('offers the quiz and says what an unset skin type costs', () => {
     const html = renderToStaticMarkup(<ProfileControls />);
     expect(html).toContain('Not sure? Find my skin type');
+    expect(html).toContain('optional camera check');
     expect(html).toContain('skin-specific warnings cannot be given');
   });
 

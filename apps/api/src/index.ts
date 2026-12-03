@@ -11,6 +11,7 @@ import { healthRoutes } from './routes/health';
 import { analyzeRoutes } from './routes/analyze';
 import { ingredientRoutes } from './routes/ingredients';
 import { productRoutes } from './routes/product';
+import { ocrRoutes } from './routes/ocr';
 import { loadContextLazily, type LoadContext } from './routes/support';
 import { captureServerError, initObservability } from './observability';
 import { resolveAuth } from './auth/config';
@@ -31,6 +32,8 @@ export interface ServerOptions {
   loadContext?: LoadContext;
   /** Stands in for the network on the barcode route, so tests never call Open Beauty Facts. */
   fetch?: typeof fetch;
+  /** Stands in for OCR_SPACE_API_KEY on the online-reader route. */
+  ocrApiKey?: string;
   /**
    * Overrides the env-derived sign-in check. `false` leaves every route open, which is for
    * tests; a function enforces sign-in with it, so a test can do so without a Supabase project.
@@ -130,6 +133,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   await server.register(analyzeRoutes, routeOptions);
   await server.register(ingredientRoutes, routeOptions);
   await server.register(productRoutes, { fetch: options.fetch });
+  await server.register(ocrRoutes, { fetch: options.fetch, apiKey: options.ocrApiKey });
 
   return server;
 }
