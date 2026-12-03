@@ -1,5 +1,5 @@
 /**
- * The on-device face landmark reader, loaded the first time somebody asks for a photo hint.
+ * The on-device face landmark reader, loaded when somebody reaches the camera check.
  * The runtime and model are served from this site (see scripts/copy-mediapipe-assets.mjs),
  * and the photograph is processed in the browser and goes nowhere.
  */
@@ -27,6 +27,11 @@ function load(): Promise<FaceLandmarker> {
     });
   }
   return landmarker;
+}
+
+/** Starts loading the reader in the background, so it is ready by the time a photo is taken. */
+export function preloadFaceReader(): void {
+  load().catch(() => undefined);
 }
 
 /** The 478 landmarks of the one face in the image, or null when there is no face. */

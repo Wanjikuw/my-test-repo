@@ -19,7 +19,7 @@ const SECTIONS = [
     paragraphs: [
       'Your skin type, the reactions you report (such as stinging or a reaction to fragrance), sun exposure and declared allergies are kept in this browser, in local storage under the name angalia-profile. They are sent to the service only inside an analysis request. Clearing the data this site stores removes them.',
       'If you are signed in you can choose “Save to my account”, and only then is a copy stored in your account, in a table that row-level security restricts to you. It is how your profile follows you to another device. Choosing “Remove from my account” deletes that copy at once, and deleting your account deletes it with everything else. Signing out on a device removes the local copy once the account copy is up to date. Skin type and allergies can say something about your health, which is why nothing is saved to your account unless you ask.',
-      'The skin-type questions are scored in your browser, and the answers are not kept or sent anywhere: only the result you accept is stored. The result is cosmetic guidance and not a diagnosis.',
+      'The skin-type questions, and the optional camera check that follows them, are scored in your browser. The answers and the photo are not kept or sent anywhere: only the result you accept is stored. The result is cosmetic guidance and not a diagnosis.',
     ],
   },
   {
@@ -40,7 +40,7 @@ const SECTIONS = [
     paragraphs: [
       'A photograph is read on your device first and is not uploaded. The first time you use the reader, your browser downloads its text-recognition engine and language data from Angalia itself, and keeps them for later visits.',
       'If the on-device reader cannot read a photo, the page offers an online reader. Nothing is sent unless you press “Send this photo”. The photo then goes through the Angalia service to OCR.space, a third-party text-recognition service, which handles it under its own privacy policy. Angalia does not keep the photo or its text. Use it only for a photo of an ingredient list, never of a face.',
-      'The experimental skin hint works on a photo of your face and is always read on your device, using a face-landmark model that Angalia serves itself. That photo is never uploaded and is not kept, and the online reader is not offered for it. It estimates shine and redness only, and it is a rough guide that can be wrong.',
+      'The experimental camera check in “Find my skin type” works on a photo of your face and is always read on your device, using a face-landmark model that Angalia serves itself. The camera is switched off as soon as the photo is taken. That photo is never uploaded and is not kept, and the online reader is not offered for it. It estimates shine and redness only, is weighed against your answers rather than replacing them, and can be wrong.',
     ],
   },
   {

@@ -23,11 +23,14 @@ Photographs are read on the device first, and only the text is sent to the API. 
 the person can choose to send the photo through the API to OCR.space (`OCR_SPACE_API_KEY`,
 optional, see section 3). The API stores nothing about a request.
 
-The profile also offers an experimental skin hint from a face photo. It runs only in the browser
-with MediaPipe's face landmarker (runtime and model served from `/mediapipe`, copied or fetched by
-`apps/web/scripts/copy-mediapipe-assets.mjs`). It estimates forehead, nose and cheek shine and
-cheek redness with unvalidated thresholds, never sends the photo anywhere, and changes the skin
-type only when the person confirms. It cannot tell dry from normal skin and cannot detect allergies.
+"Find my skin type" combines eight questions with an optional camera check. The check runs only in
+the browser with MediaPipe's face landmarker (runtime and model served from `/mediapipe`, copied or
+fetched by `apps/web/scripts/copy-mediapipe-assets.mjs`). It estimates forehead, nose and cheek
+shine and cheek redness with unvalidated thresholds, and `apps/web/lib/skin-analysis.ts` weighs it
+against the answers: the answers lead, and the photo can confirm them, settle a close call, or be
+shown as a disagreement. The photo is never sent anywhere, redness is only offered as a reaction
+the person may add, and nothing is stored until they accept a result. It cannot tell dry from
+normal skin and cannot detect allergies.
 
 ## Data and attribution
 

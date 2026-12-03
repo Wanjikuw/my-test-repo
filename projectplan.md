@@ -25,7 +25,7 @@ are the main limit on what it can claim.
 | Sign-up, sign-in, Google, password reset, deny-by-default middleware            | ✅    |
 | Skin profile, skin-type quiz, optional sync to the account (row-level security) | ✅    |
 | Photo reading on the device, engine and language data served by Angalia         | ✅    |
-| Experimental skin hint from a face photo (on-device MediaPipe, shine/redness)   | 🟡    |
+| Skin-type finder: questions plus optional on-device camera check (MediaPipe)    | 🟡    |
 | Barcode lookup (Open Beauty Facts)                                              | ✅    |
 | Delete my account                                                               | 🟡    |
 | Recent checks (device only) and "Report a problem" link                         | 🟡    |
