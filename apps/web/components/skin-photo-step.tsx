@@ -144,7 +144,7 @@ export function SkinPhotoStep({
 
   return (
     <div>
-      <p className="text-xs text-muted">Step 2 of 2 · Optional</p>
+      <p className="text-xs text-muted">Camera check · Optional</p>
       <h3 ref={heading} tabIndex={-1} className="mt-2 font-serif text-xl leading-snug outline-none">
         Add a camera check
       </h3>

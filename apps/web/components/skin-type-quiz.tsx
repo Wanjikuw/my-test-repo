@@ -164,19 +164,27 @@ function Outcome({
  * weighs the two. Everything is scored in this browser. The answers and the photo are never
  * kept or sent; only the result the person accepts is stored.
  */
-export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
-  const [step, setStep] = useState(0);
+export function SkinTypeQuiz({
+  onClose,
+  startWithCamera = false,
+}: {
+  onClose: () => void;
+  /** Open on the camera check; the questions are one link away. */
+  startWithCamera?: boolean;
+}) {
+  const [step, setStep] = useState(startWithCamera ? QUIZ.length : 0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [photoDone, setPhotoDone] = useState(false);
   const [hint, setHint] = useState<SkinHint | null>(null);
   /** The question to go back to from the camera check. */
-  const [returnStep, setReturnStep] = useState(QUIZ.length - 1);
+  const [returnStep, setReturnStep] = useState(startWithCamera ? 0 : QUIZ.length - 1);
   const applyQuizResult = useProfile((state) => state.applyQuizResult);
   const heading = useRef<HTMLLegendElement>(null);
   const question = QUIZ[step];
   const result = useMemo(() => inferSkinType(answers), [answers]);
   const analysis = useMemo(() => combineSkinEvidence(result, hint), [result, hint]);
   const stage = question ? 'questions' : photoDone ? 'result' : 'photo';
+  const quizStarted = Object.keys(answers).length > 0 || returnStep > 0;
 
   useEffect(() => {
     heading.current?.focus();
@@ -297,7 +305,7 @@ export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
           />
           <div className="mt-5 flex flex-wrap gap-4 text-sm">
             <button type="button" onClick={() => setStep(returnStep)} className={link}>
-              Back to the questions
+              {quizStarted ? 'Back to the questions' : 'Answer the questions as well'}
             </button>
             <button type="button" onClick={onClose} className={`ml-auto ${link}`}>
               Cancel
