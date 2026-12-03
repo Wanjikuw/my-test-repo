@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { detectFace } from '../lib/face-landmarks';
-import { fileToCanvas } from '../lib/image';
+import { fileToCanvas, scaleToCanvas } from '../lib/image';
 import { useProfile } from '../lib/profile';
 import { analyseSkinPhoto, type SkinHint } from '../lib/skin-hint';
 
@@ -21,13 +21,24 @@ type State =
  */
 export function SkinPhotoHint({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<State>({ phase: 'idle' });
+  const [camera, setCamera] = useState<MediaStream | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const setSkinType = useProfile((profile) => profile.setSkinType);
 
-  async function read(file: File) {
+  // Whatever way the camera closes, release it so the indicator light goes off.
+  useEffect(() => {
+    const element = video.current;
+    if (camera && element) {
+      element.srcObject = camera;
+      void element.play().catch(() => undefined);
+    }
+    return () => camera?.getTracks().forEach((track) => track.stop());
+  }, [camera]);
+
+  async function analyse(canvas: HTMLCanvasElement) {
     setState({ phase: 'working' });
     try {
-      const canvas = await fileToCanvas(file, PHOTO_LONG_SIDE);
       const points = await detectFace(canvas);
       const context = canvas.getContext('2d', { willReadFrequently: true });
       if (!context) throw new Error('This browser cannot read the photo.');
@@ -38,9 +49,42 @@ export function SkinPhotoHint({ onClose }: { onClose: () => void }) {
         phase: 'failed',
         message: 'The photo reader could not start on this device. Use the questions instead.',
       });
+    }
+  }
+
+  async function read(file: File) {
+    try {
+      await analyse(await fileToCanvas(file, PHOTO_LONG_SIDE));
+    } catch {
+      setState({ phase: 'failed', message: 'That photo could not be opened. Try another.' });
     } finally {
       if (input.current) input.current.value = '';
     }
+  }
+
+  async function openCamera() {
+    setState({ phase: 'idle' });
+    try {
+      setCamera(
+        await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false,
+        }),
+      );
+    } catch {
+      setState({
+        phase: 'failed',
+        message: 'The camera could not be opened. Allow camera access, or choose a photo instead.',
+      });
+    }
+  }
+
+  function takePhoto() {
+    const element = video.current;
+    if (!element || element.videoWidth === 0) return;
+    const canvas = scaleToCanvas(element, element.videoWidth, element.videoHeight, PHOTO_LONG_SIDE);
+    setCamera(null);
+    void analyse(canvas);
   }
 
   const hint = state.phase === 'done' ? state.hint : null;
@@ -67,20 +111,56 @@ export function SkinPhotoHint({ onClose }: { onClose: () => void }) {
         it cannot tell dry skin from normal skin or find an allergy.
       </p>
 
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        capture="user"
-        aria-label="Choose a photo of your face"
-        disabled={state.phase === 'working'}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void read(file);
-        }}
-        className="mt-4 block w-full text-sm"
-      />
-
+      {camera ? (
+        <div className="mt-4">
+          <video
+            ref={video}
+            playsInline
+            muted
+            aria-label="Camera preview"
+            className="w-full max-w-sm -scale-x-100 rounded-md bg-ink"
+          />
+          <div className="mt-3 flex gap-3">
+            <button
+              type="button"
+              onClick={takePhoto}
+              className="rounded-md bg-ink px-5 py-2.5 text-sm text-shell"
+            >
+              Take photo
+            </button>
+            <button
+              type="button"
+              onClick={() => setCamera(null)}
+              className="text-sm text-muted underline underline-offset-4 hover:text-ink"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => void openCamera()}
+            disabled={state.phase === 'working'}
+            className="rounded-md bg-ink px-5 py-2.5 text-sm text-shell disabled:opacity-40"
+          >
+            Use the camera
+          </button>
+          <input
+            ref={input}
+            type="file"
+            accept="image/*"
+            aria-label="Or choose a photo of your face"
+            disabled={state.phase === 'working'}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void read(file);
+            }}
+            className="block w-full text-sm"
+          />
+        </div>
+      )}
       <div aria-live="polite" className="mt-4">
         {state.phase === 'working' && <p className="text-sm text-muted">Looking at the photo…</p>}
         {state.phase === 'failed' && <p className="text-sm text-avoid">{state.message}</p>}

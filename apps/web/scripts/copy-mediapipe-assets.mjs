@@ -10,6 +10,8 @@
  *
  * Run before `next dev` and `next build`.
  */
+/* global fetch, AbortSignal */
+import { Buffer } from 'node:buffer';
 import {
   cpSync,
   existsSync,

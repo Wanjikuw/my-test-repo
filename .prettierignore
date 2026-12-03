@@ -2,6 +2,7 @@ node_modules/
 dist/
 .next/
 apps/web/public/ocr/
+apps/web/public/mediapipe/
 .turbo/
 coverage/
 pnpm-lock.yaml
