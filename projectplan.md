@@ -51,8 +51,10 @@ are the main limit on what it can claim.
 
 ## Decisions
 
-- **No third-party AI.** Qwen was removed. Photos are read on the device and nothing else is
-  sent to a model, which keeps the privacy page short and true.
+- **No third-party AI.** Qwen was removed. Photos are read on the device. The one exception is
+  an opt-in online reader (OCR.space) offered after the on-device reader fails: it is text
+  recognition, not a model that sees the person, it needs a click each time, and the privacy page
+  says so.
 - **No service-role key anywhere.** The web app reads and writes the profile with the user's own
   token and row-level security. Account deletion is a database function that can only delete the
   caller.

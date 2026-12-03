@@ -38,7 +38,8 @@ const SECTIONS = [
   {
     heading: 'Photographs',
     paragraphs: [
-      'A photograph is read on your device and is never uploaded. The first time you use the reader, your browser downloads its text-recognition engine and language data from Angalia itself, and keeps them for later visits. No other site is contacted to read a photograph.',
+      'A photograph is read on your device first and is not uploaded. The first time you use the reader, your browser downloads its text-recognition engine and language data from Angalia itself, and keeps them for later visits.',
+      'If the on-device reader cannot read a photo, the page offers an online reader. Nothing is sent unless you press “Send this photo”. The photo then goes through the Angalia service to OCR.space, a third-party text-recognition service, which handles it under its own privacy policy. Angalia does not keep the photo or its text. Use it only for a photo of an ingredient list, never of a face.',
     ],
   },
   {

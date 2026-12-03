@@ -169,6 +169,11 @@ export function lookupProduct(barcode: string, signal: AbortSignal): Promise<Pro
   return get<ProductResponse>(`/product/${encodeURIComponent(barcode)}`, signal);
 }
 
+/** Text read from a label photo by the online reader. Only sent after the person agrees. */
+export function readLabelOnline(image: string): Promise<{ text: string }> {
+  return post<{ text: string }>('/ocr', { image });
+}
+
 /**
  * Starts the API if it is asleep, without waiting for it. A visitor spends about as long
  * reading the page as the wake takes, so by the time they press a button it has usually

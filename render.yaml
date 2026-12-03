@@ -56,3 +56,7 @@ services:
         sync: false
       - key: ALERT_WEBHOOK_URL
         sync: false
+      # Optional. Key for the online label reader (OCR.space); without it the "online reader"
+      # button reports that it is not available.
+      - key: OCR_SPACE_API_KEY
+        sync: false

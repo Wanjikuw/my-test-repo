@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { DEVICE_LONG_SIDE, enhanceForOcr, fileToCanvas, scaleToCanvas } from '../lib/image';
+import { ApiError, readLabelOnline } from '../lib/api';
+import {
+  DEVICE_LONG_SIDE,
+  enhanceForOcr,
+  fileToCanvas,
+  REMOTE_LONG_SIDE,
+  scaleToCanvas,
+} from '../lib/image';
+import { fitImage } from '../lib/online-ocr';
 import { cleanOcrText } from '../lib/ocr-text';
 import { CameraCapture } from './camera-capture';
 
@@ -13,7 +21,9 @@ const OCR_ASSETS = '/ocr';
  * Read the back of a bottle instead of typing it: live through the camera, or from a photo
  * already taken.
  *
- * The photo is read by tesseract.js on the device, so it never leaves the phone. The text
+ * The photo is read by tesseract.js on the device first, so by default it never leaves the phone.
+ * Only if that fails, and only when the person presses the button, is it sent to the online
+ * reader through the API. The text
  * lands in the same editable box as typed text — OCR misreads are the norm on curved
  * packaging, and a result the user cannot correct would be worse than no camera at all.
  *
@@ -23,6 +33,8 @@ const OCR_ASSETS = '/ocr';
 export function LabelCapture({ onText }: { onText: (text: string) => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const worker = useRef<Promise<TesseractWorker> | null>(null);
+  const lastFrame = useRef<HTMLCanvasElement | null>(null);
+  const [offer, setOffer] = useState(false);
   const [camera, setCamera] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,17 +87,60 @@ export function LabelCapture({ onText }: { onText: (text: string) => void }) {
 
   async function read(frame: HTMLCanvasElement) {
     setError(null);
+    setOffer(false);
+    lastFrame.current = frame;
     setStatus('Preparing the photo…');
     try {
       const text = cleanOcrText(await readOnDevice(frame));
       if (text.length === 0) {
         setError('No text could be read from that photo. Try again closer, in better light.');
+        setOffer(true);
       } else {
+        lastFrame.current = null;
         onText(text);
       }
     } catch {
       setError('The photo could not be read. You can type the list instead.');
+      setOffer(true);
     } finally {
+      setStatus(null);
+    }
+  }
+
+  function declineOnline() {
+    lastFrame.current = null;
+    setOffer(false);
+  }
+
+  /** Runs only when the person presses the button after reading what it sends and to whom. */
+  async function readOnline() {
+    const frame = lastFrame.current;
+    if (!frame) return;
+    setOffer(false);
+    setError(null);
+    setStatus('Sending the photo to OCR.space…');
+    try {
+      const scaled = scaleToCanvas(frame, frame.width, frame.height, REMOTE_LONG_SIDE);
+      const image = fitImage((quality) => scaled.toDataURL('image/jpeg', quality));
+      if (!image) {
+        setError('That photo is too large to send. Try a closer photo of the list.');
+        return;
+      }
+      const { text } = await readLabelOnline(image);
+      const cleaned = cleanOcrText(text);
+      if (cleaned.length === 0) {
+        setError('No text could be read from that photo. You can type the list instead.');
+      } else {
+        onText(cleaned);
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'The online reader could not be reached. You can type the list instead.',
+      );
+    } finally {
+      lastFrame.current = null;
       setStatus(null);
     }
   }
@@ -134,7 +189,8 @@ export function LabelCapture({ onText }: { onText: (text: string) => void }) {
       </div>
 
       <p className="mt-2 text-xs text-muted">
-        Reading happens on this device. The photo is not uploaded anywhere.
+        Reading happens on this device. The photo is not uploaded anywhere unless you choose the
+        online reader after this one fails.
       </p>
 
       {camera && (
@@ -153,6 +209,33 @@ export function LabelCapture({ onText }: { onText: (text: string) => void }) {
         </p>
       )}
       {error && <p className="mt-2 text-sm text-avoid">{error}</p>}
+
+      {offer && (
+        <div className="mt-3 rounded-md border border-line bg-surface p-4 text-sm leading-relaxed">
+          <p className="font-medium">Try the online reader?</p>
+          <p className="mt-1 text-muted">
+            This sends the photo to OCR.space, a third-party service, to read the text. Angalia does
+            not keep it, but OCR.space handles it under its own privacy policy. Only use it on a
+            photo of the ingredient list, not of a face.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void readOnline()}
+              className="rounded-md bg-ink px-4 py-2 text-shell"
+            >
+              Send this photo
+            </button>
+            <button
+              type="button"
+              onClick={declineOnline}
+              className="rounded-md border border-line px-4 py-2 hover:border-muted"
+            >
+              No, I will type it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
