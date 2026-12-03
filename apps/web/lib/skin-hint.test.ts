@@ -87,11 +87,25 @@ describe('analyseSkinPhoto', () => {
     });
   });
 
-  it('gives no skin type when nothing shines', () => {
+  it('narrows to normal or dry when nothing shines', () => {
     expect(analyseSkinPhoto(landmarks(), photo())).toMatchObject({
       status: 'ok',
       skinType: null,
+      candidates: ['normal', 'dry'],
       rednessSeen: false,
+    });
+  });
+
+  it('reads a little shine as normal, leaning combination', () => {
+    const pixels = photo();
+    const r = regionsOf(pixels);
+    // Every 20th column: about 5% of the forehead and nose, between slight and clear.
+    paint(pixels, r.forehead, SHINE, (x) => x % 20 === 0);
+    paint(pixels, r.nose, SHINE, (x) => x % 20 === 0);
+    expect(analyseSkinPhoto(landmarks(), pixels)).toMatchObject({
+      status: 'ok',
+      skinType: null,
+      candidates: ['normal', 'combination'],
     });
   });
 
@@ -103,6 +117,7 @@ describe('analyseSkinPhoto', () => {
     expect(analyseSkinPhoto(landmarks(), pixels)).toMatchObject({
       status: 'ok',
       skinType: 'combination',
+      candidates: ['combination'],
     });
   });
 

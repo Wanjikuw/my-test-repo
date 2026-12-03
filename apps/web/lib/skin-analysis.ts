@@ -66,21 +66,17 @@ export function combineSkinEvidence(quiz: QuizResult, photo: SkinHint | null): S
   }
 
   if (first === undefined) {
-    return seen
-      ? {
-          ...base,
-          choices: [seen],
-          photo: 'only',
-          notes: [
-            `Only the photo pointed to a type: ${seen}. It is a rough guide, so check it against how your skin usually feels.`,
-          ],
-        }
-      : {
-          ...base,
-          choices: [],
-          photo: 'only',
-          notes: ['The photo showed no clear shine, and a photo cannot tell dry skin from normal.'],
-        };
+    const [likely, other] = usable.candidates;
+    return {
+      ...base,
+      choices: usable.candidates,
+      photo: 'only',
+      notes: [
+        other
+          ? `From the photo alone, ${likely} or ${other}. Answer the questions to tell them apart, or choose the one that matches how your skin usually feels.`
+          : `From the photo alone, ${likely}. Answering the questions as well makes this more reliable.`,
+      ],
+    };
   }
 
   if (seen === null) {

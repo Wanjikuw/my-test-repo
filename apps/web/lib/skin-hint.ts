@@ -39,11 +39,16 @@ export interface FaceRegions {
   cheekB: Rect;
 }
 
+export type PhotoSkinType = 'oily' | 'combination' | 'normal' | 'dry';
+
 export type SkinHint =
   | { status: 'retake'; reason: string }
   | {
       status: 'ok';
+      /** Set only when the shine is clear enough to point to one type on its own. */
       skinType: 'oily' | 'combination' | null;
+      /** The types this photo is consistent with, most likely first. Never empty. */
+      candidates: PhotoSkinType[];
       rednessSeen: boolean;
       summary: string;
       tZoneShine: number;
@@ -80,9 +85,12 @@ const MIN_LUMA_SPREAD = 5;
 const SHINE_SIGMAS = 1.5;
 const MIN_SHINE_MARGIN = 25;
 export const SHINE_HIGH = 0.12;
+/** Below SHINE_HIGH but above this is "a little shine": usual for normal skin. */
+export const SHINE_SLIGHT = 0.03;
 /** How much redder than the forehead and nose a pixel has to be to count as red. */
 const REDNESS_MARGIN = 0.06;
 export const REDNESS_HIGH = 0.3;
+const REDNESS_SLIGHT = 0.12;
 
 const retake = (reason: string): { status: 'retake'; reason: string } => ({
   status: 'retake',
@@ -253,16 +261,48 @@ export function analyseSkinPhoto(points: readonly Point[], pixels: Pixels): Skin
   const rednessSeen = cheekRedness >= REDNESS_HIGH;
 
   let skinType: 'oily' | 'combination' | null = null;
-  let summary = 'No clear shine was seen. A photo cannot tell dry skin from normal skin.';
-  if (tZoneShine >= SHINE_HIGH) {
-    if (cheekShine >= SHINE_HIGH) {
-      skinType = 'oily';
-      summary = 'The forehead, nose and cheeks all look shiny.';
-    } else {
-      skinType = 'combination';
-      summary = 'The forehead and nose look shiny, the cheeks do not.';
-    }
+  let candidates: PhotoSkinType[];
+  let summary: string;
+  if (tZoneShine >= SHINE_HIGH && cheekShine >= SHINE_HIGH) {
+    skinType = 'oily';
+    candidates = ['oily'];
+    summary = 'The forehead, nose and cheeks all look shiny, which points to oily skin.';
+  } else if (tZoneShine >= SHINE_HIGH) {
+    skinType = 'combination';
+    candidates = ['combination'];
+    summary =
+      'The forehead and nose look shiny and the cheeks do not, which points to combination skin.';
+  } else if (Math.max(tZoneShine, cheekShine) >= SHINE_SLIGHT) {
+    candidates = ['normal', 'combination'];
+    summary =
+      'A little shine was seen. That is usual for normal skin; if the forehead and nose get noticeably shiny later in the day, combination is more likely.';
+  } else {
+    candidates = ['normal', 'dry'];
+    summary =
+      'No shine was seen, so the skin is not oily at the moment. A photo cannot tell normal from dry: if your skin feels tight or flaky after washing, choose dry.';
   }
 
-  return { status: 'ok', skinType, rednessSeen, summary, tZoneShine, cheekShine, cheekRedness };
+  return {
+    status: 'ok',
+    skinType,
+    candidates,
+    rednessSeen,
+    summary,
+    tZoneShine,
+    cheekShine,
+    cheekRedness,
+  };
+}
+
+export type Level = 'none' | 'slight' | 'clear';
+
+/** A measured share in words, for the readout on the result. */
+export function shineLevel(share: number): Level {
+  if (share >= SHINE_HIGH) return 'clear';
+  return share >= SHINE_SLIGHT ? 'slight' : 'none';
+}
+
+export function rednessLevel(share: number): Level {
+  if (share >= REDNESS_HIGH) return 'clear';
+  return share >= REDNESS_SLIGHT ? 'slight' : 'none';
 }

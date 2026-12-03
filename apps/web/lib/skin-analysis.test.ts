@@ -20,6 +20,7 @@ function photo(skinType: 'oily' | 'combination' | null, rednessSeen = false): Sk
   return {
     status: 'ok',
     skinType,
+    candidates: skinType ? [skinType] : ['normal', 'dry'],
     rednessSeen,
     summary: '',
     tZoneShine: 0,
@@ -84,13 +85,16 @@ describe('combineSkinEvidence', () => {
     });
   });
 
-  it('uses the photo alone when the answers pointed nowhere', () => {
+  it('uses the photo alone when the answers pointed nowhere, and never leaves nothing to choose', () => {
     const none = quiz({ skinType: null, baseType: null, confidence: 'none', answered: 0 });
     expect(combineSkinEvidence(none, photo('combination'))).toMatchObject({
       choices: ['combination'],
       photo: 'only',
     });
-    expect(combineSkinEvidence(none, photo(null))).toMatchObject({ choices: [], photo: 'only' });
+    expect(combineSkinEvidence(none, photo(null))).toMatchObject({
+      choices: ['normal', 'dry'],
+      photo: 'only',
+    });
   });
 
   it('offers redness only when it was seen and not already reported', () => {
