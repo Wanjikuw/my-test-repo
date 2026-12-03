@@ -69,7 +69,7 @@ export function ProfileControls() {
     removeAllergy,
   } = useProfile();
   const [draft, setDraft] = useState('');
-  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState<'questions' | 'camera' | null>(null);
 
   const submitAllergy = () => {
     addAllergy(draft);
@@ -93,28 +93,40 @@ export function ProfileControls() {
             </Chip>
           ))}
         </div>
-        {!quizOpen && (
+        {quizOpen === null && (
           <div className="mt-3">
-            <button
-              type="button"
-              onClick={() => setQuizOpen(true)}
-              className="min-h-11 text-left text-sm text-muted underline underline-offset-4 hover:text-ink"
-            >
-              {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
-            </button>
+            <div className="flex flex-col items-start gap-x-5 sm:flex-row sm:flex-wrap">
+              <button
+                type="button"
+                onClick={() => setQuizOpen('questions')}
+                className="min-h-11 text-left text-sm text-muted underline underline-offset-4 hover:text-ink"
+              >
+                {skinType === null ? 'Not sure? Find my skin type' : 'Find my skin type again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuizOpen('camera')}
+                className="min-h-11 text-left text-sm text-muted underline underline-offset-4 hover:text-ink"
+              >
+                Check my skin with the camera
+              </button>
+            </div>
             <p className="text-xs text-muted">
-              Eight short questions, then an optional camera check. Nothing is sent or kept.
+              Eight short questions and an optional camera check, weighed together. Nothing is sent
+              or kept.
             </p>
           </div>
         )}
-        {skinType === null && !quizOpen && (
+        {skinType === null && quizOpen === null && (
           <p className="mt-2 text-xs text-muted">
             Unanswered. Without a skin type, skin-specific warnings cannot be given.
           </p>
         )}
       </fieldset>
 
-      {quizOpen && <SkinTypeQuiz onClose={() => setQuizOpen(false)} />}
+      {quizOpen !== null && (
+        <SkinTypeQuiz startWithCamera={quizOpen === 'camera'} onClose={() => setQuizOpen(null)} />
+      )}
 
       {(skinType === 'sensitive' || sensitivityIssues.length > 0) && (
         <fieldset>

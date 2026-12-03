@@ -10,7 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProfile } from '../lib/profile';
 import { combineSkinEvidence, issuesToApply, type SkinAnalysis } from '../lib/skin-analysis';
-import type { SkinHint } from '../lib/skin-hint';
+import { rednessLevel, shineLevel, type Level, type SkinHint } from '../lib/skin-hint';
 import { SkinPhotoStep } from './skin-photo-step';
 
 const TYPE_BLURB: Record<SkinType, string> = {
@@ -45,14 +45,52 @@ function Issues({ issues }: { issues: QuizResult['issues'] }) {
   );
 }
 
+const LEVEL_WORDS: Record<Level, string> = {
+  none: 'None seen',
+  slight: 'A little',
+  clear: 'Clear',
+};
+
+/** What the camera measured, in words, with the share of skin it is based on. */
+function PhotoReadout({ hint }: { hint: Extract<SkinHint, { status: 'ok' }> }) {
+  const rows: [string, string, number][] = [
+    ['Shine, forehead and nose', LEVEL_WORDS[shineLevel(hint.tZoneShine)], hint.tZoneShine],
+    ['Shine, cheeks', LEVEL_WORDS[shineLevel(hint.cheekShine)], hint.cheekShine],
+    ['Redness, cheeks', LEVEL_WORDS[rednessLevel(hint.cheekRedness)], hint.cheekRedness],
+  ];
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <p className="text-xs font-medium tracking-widest text-muted uppercase">
+        What the photo measured
+      </p>
+      <dl className="mt-2 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 text-sm">
+        {rows.map(([label, level, share]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted">{label}</dt>
+            <dd>{level}</dd>
+            <dd className="text-right text-muted tabular-nums">
+              {Math.round(share * 100)}% of skin
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-sm leading-relaxed">{hint.summary}</p>
+    </div>
+  );
+}
+
 function Outcome({
   quiz,
   analysis,
+  hint,
   onUse,
+  onAnswerQuestions,
 }: {
   quiz: QuizResult;
   analysis: SkinAnalysis;
+  hint: SkinHint | null;
   onUse: (type: SkinType | null, addRedness: boolean) => void;
+  onAnswerQuestions: () => void;
 }) {
   const [addRedness, setAddRedness] = useState(false);
   const heading = useRef<HTMLDivElement>(null);
@@ -112,6 +150,8 @@ function Outcome({
         </p>
       ))}
 
+      {hint?.status === 'ok' && <PhotoReadout hint={hint} />}
+
       {quiz.issues.length > 0 && <Issues issues={quiz.issues} />}
 
       {rednessSeen && (
@@ -151,9 +191,21 @@ function Outcome({
           </button>
         )}
       </div>
+      {quiz.answered === 0 && (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="text-sm leading-relaxed">
+            A photo shows one moment. Eight short questions about how your skin behaves through the
+            day decide between these, and they also find out whether your skin is sensitive.
+          </p>
+          <button type="button" onClick={onAnswerQuestions} className={`mt-3 ${primary}`}>
+            Answer the questions
+          </button>
+        </div>
+      )}
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        This is cosmetic guidance from your answers{usedPhoto ? ' and one photo' : ''}, not a
-        diagnosis. See a doctor for a skin condition.
+        This is cosmetic guidance from{' '}
+        {quiz.answered === 0 ? 'one photo' : `your answers${usedPhoto ? ' and one photo' : ''}`},
+        not a diagnosis. See a doctor for a skin condition.
       </p>
     </div>
   );
@@ -164,19 +216,27 @@ function Outcome({
  * weighs the two. Everything is scored in this browser. The answers and the photo are never
  * kept or sent; only the result the person accepts is stored.
  */
-export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
-  const [step, setStep] = useState(0);
+export function SkinTypeQuiz({
+  onClose,
+  startWithCamera = false,
+}: {
+  onClose: () => void;
+  /** Open on the camera check; the questions are one link away. */
+  startWithCamera?: boolean;
+}) {
+  const [step, setStep] = useState(startWithCamera ? QUIZ.length : 0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [photoDone, setPhotoDone] = useState(false);
   const [hint, setHint] = useState<SkinHint | null>(null);
   /** The question to go back to from the camera check. */
-  const [returnStep, setReturnStep] = useState(QUIZ.length - 1);
+  const [returnStep, setReturnStep] = useState(startWithCamera ? 0 : QUIZ.length - 1);
   const applyQuizResult = useProfile((state) => state.applyQuizResult);
   const heading = useRef<HTMLLegendElement>(null);
   const question = QUIZ[step];
   const result = useMemo(() => inferSkinType(answers), [answers]);
   const analysis = useMemo(() => combineSkinEvidence(result, hint), [result, hint]);
   const stage = question ? 'questions' : photoDone ? 'result' : 'photo';
+  const quizStarted = Object.keys(answers).length > 0 || returnStep > 0;
 
   useEffect(() => {
     heading.current?.focus();
@@ -264,7 +324,11 @@ export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
               onClick={() => leaveQuestion(step + 1)}
               className="min-h-11 rounded-md bg-ink px-5 py-2 text-shell disabled:opacity-40"
             >
-              {step === QUIZ.length - 1 ? 'Next: camera check' : 'Next'}
+              {step === QUIZ.length - 1
+                ? photoDone
+                  ? 'See my result'
+                  : 'Next: camera check'
+                : 'Next'}
             </button>
             <button type="button" onClick={() => skip(question.id)} className={link}>
               Skip
@@ -278,7 +342,7 @@ export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
             onClick={() => leaveQuestion(QUIZ.length)}
             className={`mt-4 text-sm ${link}`}
           >
-            Go straight to the camera check
+            {photoDone ? 'See my result now' : 'Go straight to the camera check'}
           </button>
         </fieldset>
       )}
@@ -297,7 +361,7 @@ export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
           />
           <div className="mt-5 flex flex-wrap gap-4 text-sm">
             <button type="button" onClick={() => setStep(returnStep)} className={link}>
-              Back to the questions
+              {quizStarted ? 'Back to the questions' : 'Answer the questions as well'}
             </button>
             <button type="button" onClick={onClose} className={`ml-auto ${link}`}>
               Cancel
@@ -308,7 +372,13 @@ export function SkinTypeQuiz({ onClose }: { onClose: () => void }) {
 
       {stage === 'result' && (
         <>
-          <Outcome quiz={result} analysis={analysis} onUse={use} />
+          <Outcome
+            quiz={result}
+            analysis={analysis}
+            hint={hint}
+            onUse={use}
+            onAnswerQuestions={() => setStep(0)}
+          />
           <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <button type="button" onClick={retakePhoto} className={link}>
               {hint ? 'Retake the photo' : 'Add a camera check'}

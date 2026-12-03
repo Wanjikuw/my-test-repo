@@ -20,12 +20,21 @@ describe('skin type quiz', () => {
     expect(html).toContain('Step 1 of 2');
     expect(html).toContain('Go straight to the camera check');
   });
+
+  it('can open on the camera check, with the questions one link away', () => {
+    const html = renderToStaticMarkup(<SkinTypeQuiz onClose={() => {}} startWithCamera />);
+    expect(html).toContain('Use the camera');
+    expect(html).toContain('Choose a photo');
+    expect(html).toContain('Answer the questions as well');
+    expect(html).not.toContain('type="radio"');
+  });
 });
 
 describe('profile controls', () => {
   it('offers the quiz and says what an unset skin type costs', () => {
     const html = renderToStaticMarkup(<ProfileControls />);
     expect(html).toContain('Not sure? Find my skin type');
+    expect(html).toContain('Check my skin with the camera');
     expect(html).toContain('optional camera check');
     expect(html).toContain('skin-specific warnings cannot be given');
   });
