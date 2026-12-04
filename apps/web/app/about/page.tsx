@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 const SOURCES = [
   {
     name: 'Ingredient identities',
-    body: 'The Glossary of Common Ingredient Names published by the European Commission under Decision 96/335/EC supplies the names, the synonyms and the functions. It predates Regulation (EC) No 1223/2009, so it says what an ingredient is and never whether it is restricted.',
+    body: 'Names and synonyms come from the European Commission: its CosIng database (the Ingredients/Fragrance Inventory) and the earlier Glossary of Common Ingredient Names under Decision 96/335/EC. They say what an ingredient is and never whether it is restricted. Where a label prints a name that differs from the EU one, such as Water for Aqua or Fragrance for Parfum, the pairing is recorded as a synonym.',
   },
   {
     name: 'Prohibitions and restrictions',

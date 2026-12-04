@@ -151,7 +151,7 @@ export function analyze(input: AnalyzeInput, options?: RequestOptions): Promise<
 }
 
 /**
- * Autocomplete for manual entry. The corpus is 7,729 rows and the server scans the
+ * Autocomplete for manual entry. The corpus is about 24,000 rows and the server scans the
  * matcher's own key space, so anything findable here is matchable by the analyser — a
  * name picked from this list cannot come back unrecognised.
  */

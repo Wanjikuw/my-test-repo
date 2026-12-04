@@ -29,6 +29,13 @@ annex2.MD
 annex3.MD
 annexV.MD
 
+# Source datasets downloaded for seeding (CosIng, annex lists, label samples). Large, and
+# reproducible from the URLs in the README, so they stay out of the repository. Windows
+# attaches the Zone.Identifier and endpoint-DLP sidecars to anything downloaded.
+/*.csv
+*Zone.Identifier
+*.endpointdlp
+
 # Sentry Config File
 .env.sentry-build-plugin
 

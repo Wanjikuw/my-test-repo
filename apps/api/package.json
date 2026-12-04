@@ -15,7 +15,8 @@
     "seed:prohibited": "tsx src/db/seed/seed-prohibited-substances.ts",
     "seed:skin-types": "tsx src/db/seed/seed-skin-type-sensitivity.ts",
     "seed:identity": "tsx src/db/seed/seed-identity-baseline.ts",
-    "seed:obf": "tsx src/db/seed/import-open-beauty-facts.ts"
+    "seed:obf": "tsx src/db/seed/import-open-beauty-facts.ts",
+    "corpus:check": "tsx src/db/seed/check-corpus.ts"
   },
   "dependencies": {
     "@allergy-checker/shared": "workspace:*",

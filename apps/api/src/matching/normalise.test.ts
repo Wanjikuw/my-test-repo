@@ -67,6 +67,19 @@ describe('parseIngredientList', () => {
     ]);
   });
 
+  // A Moroccan label on Open Beauty Facts used ` - ` throughout and parsed to one name.
+  it('splits on a dash with space on both sides, and only there', () => {
+    expect(parseIngredientList('ETHYLHEXYL STEARATE - ZEA MAYS STARCH – CERA ALBA')).toEqual([
+      'ETHYLHEXYL STEARATE',
+      'ZEA MAYS STARCH',
+      'CERA ALBA',
+    ]);
+    expect(parseIngredientList('PEG-8, C12-15 Alkyl Benzoate')).toEqual([
+      'PEG-8',
+      'C12-15 Alkyl Benzoate',
+    ]);
+  });
+
   it('accepts newlines and semicolons as separators', () => {
     expect(parseIngredientList('Aqua\nGlycerin; Squalane')).toEqual([
       'Aqua',
@@ -206,6 +219,13 @@ describe('looseInciName', () => {
 
   it('collapses the gap the removed insert leaves behind', () => {
     expect(looseInciName('Aqua (Water)')).toBe('aqua');
+  });
+
+  // Seen on Open Beauty Facts: labels print the space where INCI has the hyphen.
+  it('treats a space before a number as the hyphen INCI prints', () => {
+    expect(looseInciName('Polyquaternium 7')).toBe(looseInciName('POLYQUATERNIUM-7'));
+    expect(looseInciName('PEG 100 Stearate')).toBe(looseInciName('PEG-100 STEARATE'));
+    expect(looseInciName('CI 77491')).toBe('ci-77491');
   });
 });
 

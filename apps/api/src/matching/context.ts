@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { ingredients, ingredientRiskTags, skinTypeSensitivity } from '../db/schema';
+import { assessCorpus, CorpusUnavailableError, type CorpusHealth } from './integrity';
 import {
   buildIngredientIndex,
   type IngredientIndex,
@@ -26,6 +27,8 @@ export interface MatchingContext {
   records: IngredientRecord[];
   rules: SensitivityRule[];
   loadedAt: Date;
+  /** Set by the database loader. Contexts built by hand, in tests, carry none. */
+  health?: CorpusHealth;
 }
 
 /** Shape drizzle returns for the ingredients-to-tags left join. */
@@ -80,8 +83,21 @@ export function collateRecords(rows: JoinedRow[]): IngredientRecord[] {
 
 let cached: MatchingContext | null = null;
 let inflight: Promise<MatchingContext> | null = null;
+let lastFailure: { error: unknown; at: number } | null = null;
 
-async function refresh(): Promise<MatchingContext> {
+/**
+ * How long a failed or incomplete load is remembered before the database is read again.
+ * Short enough that reseeding the corpus fixes a running server within a minute, without a
+ * redeploy; long enough that a broken corpus does not cost a full-table read per request.
+ */
+export const RETRY_AFTER_MS = 30_000;
+
+/**
+ * Reads the whole corpus and assesses it, without refusing an incomplete one. For the seed
+ * and measurement tools, which must work on exactly the empty or partial corpus the server
+ * refuses to answer from. The server uses `loadMatchingContext`.
+ */
+export async function readCorpus(): Promise<MatchingContext & { health: CorpusHealth }> {
   // Imported here rather than at the top: db/client throws without DATABASE_URL, which would
   // make this whole module unimportable, and with it every test of collateRecords, on any
   // machine that has no database configured, CI included.
@@ -99,12 +115,15 @@ async function refresh(): Promise<MatchingContext> {
   // row Postgres happened to return first.
   records.sort((a, b) => a.inciName.localeCompare(b.inciName));
 
-  return {
-    index: buildIngredientIndex(records),
-    records,
-    rules,
-    loadedAt: new Date(),
-  };
+  const index = buildIngredientIndex(records);
+  const health = assessCorpus(records, rules, index);
+  return { index, records, rules, loadedAt: new Date(), health };
+}
+
+async function refresh(): Promise<MatchingContext> {
+  const context = await readCorpus();
+  if (!context.health.ok) throw new CorpusUnavailableError(context.health);
+  return context;
 }
 
 /**
@@ -112,14 +131,26 @@ async function refresh(): Promise<MatchingContext> {
  *
  * Concurrent callers share one in-flight load. Without that, a cold start under load
  * would fire a separate full-table read per request.
+ *
+ * Only a healthy corpus is cached. A failed or incomplete load is rethrown to every caller
+ * for `RETRY_AFTER_MS` and then tried again, so the server recovers on its own once the
+ * database is reachable and seeded.
  */
-export function loadMatchingContext(): Promise<MatchingContext> {
+export function loadMatchingContext(now: () => number = Date.now): Promise<MatchingContext> {
   if (cached) return Promise.resolve(cached);
+  if (lastFailure && now() - lastFailure.at < RETRY_AFTER_MS) {
+    return Promise.reject(lastFailure.error);
+  }
 
   inflight ??= refresh()
     .then((context) => {
       cached = context;
+      lastFailure = null;
       return context;
+    })
+    .catch((error: unknown) => {
+      lastFailure = { error, at: now() };
+      throw error;
     })
     .finally(() => {
       inflight = null;

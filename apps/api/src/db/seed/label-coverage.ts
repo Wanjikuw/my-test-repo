@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { headerIndex, parseCsv } from './lib/csv';
-import { loadMatchingContext } from '../../matching/context';
+import { readCorpus } from '../../matching/context';
 import { buildIngredientIndex, lookup, type IngredientRecord } from '../../matching/matcher';
 import { looseInciName, normaliseInciName, parseIngredientList } from '../../matching/normalise';
 
@@ -82,7 +82,7 @@ async function main() {
     if (names.length > 0) labels.push(names);
   }
 
-  const context = await loadMatchingContext();
+  const context = await readCorpus();
   const glossary = readGlossary(glossaryPath);
 
   const resolvedBy = (index: ReturnType<typeof buildIngredientIndex>) => {

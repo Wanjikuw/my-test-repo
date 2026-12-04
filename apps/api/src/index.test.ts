@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildServer, resolveCorsOrigin, resolveRateLimit, resolveTrustProxy } from './index';
+import { assessCorpus, CorpusUnavailableError } from './matching/integrity';
 import { initObservability } from './observability';
 
 describe('resolveCorsOrigin', () => {
@@ -92,6 +93,26 @@ describe('error handler', () => {
     const server = await buildServer({ logger: false, rateLimit: false });
     const res = await server.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
+  });
+
+  // An incomplete corpus would otherwise report every ingredient as unrecognised. The person
+  // has to be told that the check did not happen, so this one 5xx message gets through.
+  it('tells the caller when the reference data is incomplete, instead of answering', async () => {
+    const server = await buildServer({
+      logger: false,
+      rateLimit: false,
+      auth: false,
+      loadContext: async () => {
+        throw new CorpusUnavailableError(assessCorpus([], []));
+      },
+    });
+    const res = await server.inject({
+      method: 'POST',
+      url: '/analyze',
+      payload: { label: 'Aqua, Glycerin' },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error).toMatch(/reference data is not fully loaded/);
   });
 });
 

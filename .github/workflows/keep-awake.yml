@@ -24,6 +24,18 @@ jobs:
         # A sleeping service needs up to a minute to answer, so allow for it.
         run: curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 10 "$API_URL/health"
 
+      - name: Check the API can answer from complete reference data
+        # /ready is 503 when the ingredient corpus is missing or incomplete, which would
+        # otherwise show every ingredient as "not recognised". A failed run emails the owner.
+        run: |
+          body=$(curl --silent --show-error --max-time 90 --retry 2 --retry-delay 10 --write-out '\n%{http_code}' "$API_URL/ready")
+          code=$(printf '%s' "$body" | tail -n1)
+          printf '%s\n' "$body" | sed '$d'
+          if [ "$code" != "200" ]; then
+            echo "::error::The API is not ready (HTTP $code). See the problems above; the README section 'Restoring the ingredient corpus' says how to fix it."
+            exit 1
+          fi
+
       - name: Touch the Supabase project
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  detectIdentitySource,
   GLOSSARY_CITATION,
   partitionAgainstCorpus,
   readGlossaryIdentities,
@@ -42,7 +43,7 @@ describe('readGlossaryIdentities', () => {
   // unrecognised until this column was read; the synonym is the source's, not ours.
   it("takes synonyms from the row's own INN and Ph. Eur. columns", () => {
     const csv = `${header}L421,AQUA,water,aqua,7732-18-5\n`;
-    expect(readGlossaryIdentities(csv)).toEqual([{ inciName: 'AQUA', aliases: ['water'] }]);
+    expect(readGlossaryIdentities(csv)).toEqual([{ inciName: 'AQUA', aliases: ['water', 'Eau'] }]);
   });
 
   it('does not repeat a synonym that only differs from the name by case', () => {
@@ -74,6 +75,26 @@ describe('readGlossaryIdentities', () => {
 
   it('refuses a CSV that is not the glossary rather than guessing a column', () => {
     expect(() => readGlossaryIdentities('name,cas\nGLYCERIN,56-81-5\n')).toThrow(/INCI name/);
+  });
+
+  // The CosIng export opens with title and date lines before its header.
+  it('finds the header below a preamble, as in the CosIng export', () => {
+    const csv =
+      'CosIng - Cosmetic ingredient database\nIngredients/Fragrance Inventory\n\n' +
+      'COSING Ref No,INCI name,INN name,Ph. Eur. Name,CAS No\n' +
+      '38254,GLYCERIN,,,56-81-5\n';
+    expect(readGlossaryIdentities(csv)).toEqual([{ inciName: 'GLYCERIN', aliases: [] }]);
+    expect(detectIdentitySource(csv)).toBe('cosing');
+    expect(detectIdentitySource(`${header}L1,GLYCERIN,,,\n`)).toBe('glossary');
+  });
+
+  // CosIng does not carry `water` as AQUA's INN name, and labels print Water and Fragrance.
+  it('pairs the EU and US names that differ on almost every label', () => {
+    const csv = `${header}L1,AQUA,,,7732-18-5\nL2,PARFUM,,,\n`;
+    expect(readGlossaryIdentities(csv)).toEqual([
+      { inciName: 'AQUA', aliases: ['Water', 'Eau'] },
+      { inciName: 'PARFUM', aliases: ['Fragrance', 'Perfume'] },
+    ]);
   });
 });
 

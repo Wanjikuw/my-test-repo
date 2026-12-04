@@ -25,7 +25,7 @@ import { Reveal } from '../components/reveal';
  * verdict screen refuses to do.
  */
 const FIGURES = [
-  { value: '7,729', label: 'reference ingredients' },
+  { value: '24,075', label: 'reference ingredients' },
   { value: '81', label: 'Annex III fragrance allergens, cited per entry' },
   { value: '1,299', label: 'real retail labels measured against' },
   { value: '69%', label: 'of printed names it can read' },
@@ -40,7 +40,7 @@ const METHOD = [
   {
     step: '02',
     heading: 'It resolves names to the regulation',
-    body: 'Aqua and Water are the same ingredient, and the EU glossary says so. Butylphenyl Methylpropional is the name on the bottle; 2-(4-tert-butylbenzyl) propionaldehyde is the name Annex II prints. Both resolve.',
+    body: 'Aqua and Water are the same ingredient, and the reference data records it. Butylphenyl Methylpropional is the name on the bottle; 2-(4-tert-butylbenzyl) propionaldehyde is the name Annex II prints. Both resolve.',
   },
   {
     step: '03',

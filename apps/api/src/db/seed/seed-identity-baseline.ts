@@ -21,7 +21,7 @@
  * Usage: tsx src/db/seed/seed-identity-baseline.ts --glossary <csv> [--dry-run]
  */
 import { readFileSync } from 'node:fs';
-import { eq, sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { ingredients } from '../schema';
 import { headerIndex, parseCsv } from './lib/csv';
 import { buildIngredientIndex, lookup, type IngredientRecord } from '../../matching/matcher';
@@ -29,6 +29,17 @@ import { normaliseInciName } from '../../matching/normalise';
 
 export const GLOSSARY_CITATION =
   'EU Glossary of Common Ingredient Names (Commission Decision 96/335/EC) — identity only; establishes that the name denotes a known cosmetic ingredient, and nothing about its risk';
+
+export const COSING_CITATION =
+  'European Commission CosIng database, Ingredients/Fragrance Inventory — identity only; establishes that the name denotes a known cosmetic ingredient, and nothing about its risk';
+
+/** Rows this script owns and may rewrite. Anything else is a cited entry it must not touch. */
+export const IDENTITY_CITATIONS: readonly string[] = [GLOSSARY_CITATION, COSING_CITATION];
+
+/** The CosIng export carries its own reference-number column; the Glossary extract does not. */
+export function detectIdentitySource(csv: string): 'cosing' | 'glossary' {
+  return /COSING Ref No/i.test(csv.slice(0, 5_000)) ? 'cosing' : 'glossary';
+}
 
 const CHUNK_SIZE = 500;
 
@@ -72,10 +83,27 @@ export function repairColumnBreaks(raw: string): string {
  * rest mechanically would turn PEG, PVP, EDTA and every other INCI acronym into a word
  * that is simply wrong. An ugly name is recoverable at render time; a wrong one is not.
  */
+/**
+ * Names that differ between the EU INCI list and what labels print: the EU uses `Aqua` and
+ * `Parfum`, US and many African-market labels print `Water` and `Fragrance` or `Perfume`, and
+ * French labels add `Eau`. The Glossary extract happened to carry `water` as AQUA's INN name;
+ * CosIng does not, so the pairing is stated here rather than left to the source.
+ */
+export const REGIONAL_INCI_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
+  AQUA: ['Water', 'Eau'],
+  PARFUM: ['Fragrance', 'Perfume'],
+};
+
 export function readGlossaryIdentities(csv: string): GlossaryIdentity[] {
   const rows = parseCsv(csv.replace(/^\uFEFF/, ''));
-  const header = rows[0];
-  if (!header) throw new Error('glossary CSV is empty');
+  if (rows.length === 0) throw new Error('glossary CSV is empty');
+  // The CosIng export opens with a few lines of title and date before its header; the
+  // Glossary extract does not. Either way the header is the first row naming the column.
+  const headerAt = rows
+    .slice(0, 50)
+    .findIndex((row) => row.some((cell) => cell.trim() === 'INCI name'));
+  const header = rows[headerAt];
+  if (headerAt === -1 || !header) throw new Error('glossary CSV has no "INCI name" column');
   const index = headerIndex(header);
   const iName = index.get('INCI name');
   if (iName === undefined) throw new Error('glossary CSV has no "INCI name" column');
@@ -84,7 +112,7 @@ export function readGlossaryIdentities(csv: string): GlossaryIdentity[] {
     .filter((i): i is number => i !== undefined);
 
   const byKey = new Map<string, GlossaryIdentity>();
-  for (let r = 1; r < rows.length; r++) {
+  for (let r = headerAt + 1; r < rows.length; r++) {
     const name = repairColumnBreaks(rows[r]?.[iName] ?? '');
     if (!name || name.length < 2) continue;
     const key = normaliseInciName(name);
@@ -92,8 +120,11 @@ export function readGlossaryIdentities(csv: string): GlossaryIdentity[] {
 
     const aliasKeys = new Set([key]);
     const aliases: string[] = [];
-    for (const column of synonymColumns) {
-      const synonym = repairColumnBreaks(rows[r]?.[column] ?? '');
+    const candidates = [
+      ...synonymColumns.map((column) => repairColumnBreaks(rows[r]?.[column] ?? '')),
+      ...(REGIONAL_INCI_SYNONYMS[name.toUpperCase()] ?? []),
+    ];
+    for (const synonym of candidates) {
       if (synonym.length < 2) continue;
       const synonymKey = normaliseInciName(synonym);
       if (!synonymKey || aliasKeys.has(synonymKey)) continue;
@@ -146,16 +177,20 @@ async function main() {
     process.exit(1);
   }
 
-  const identities = readGlossaryIdentities(readFileSync(glossaryPath, 'utf-8'));
-  console.log(`Glossary identities: ${identities.length}`);
+  const csv = readFileSync(glossaryPath, 'utf-8');
+  const source = detectIdentitySource(csv);
+  const citation = source === 'cosing' ? COSING_CITATION : GLOSSARY_CITATION;
+  const identities = readGlossaryIdentities(csv);
+  console.log(`Source: ${source === 'cosing' ? 'CosIng' : 'EU Glossary'}`);
+  console.log(`Identities in the file: ${identities.length}`);
 
-  const { loadMatchingContext } = await import('../../matching/context');
-  const context = await loadMatchingContext();
+  const { readCorpus } = await import('../../matching/context');
+  const context = await readCorpus();
 
   // Partitioned against the cited corpus only. Measuring against everything would count
   // this script's own previous output as "already known", and a re-run could then never
   // carry a correction — the same defect the curated seeder had with onConflictDoNothing.
-  const cited = context.records.filter((r) => r.sourceCitation !== GLOSSARY_CITATION);
+  const cited = context.records.filter((r) => !IDENTITY_CITATIONS.includes(r.sourceCitation));
   const { fresh, alreadyKnown } = partitionAgainstCorpus(identities, cited);
 
   console.log(`Already resolvable, left untouched: ${alreadyKnown.length}`);
@@ -179,20 +214,31 @@ async function main() {
           inciName: identity.inciName,
           aliases: identity.aliases,
           regulatoryStatus: 'none' as const,
-          sourceCitation: GLOSSARY_CITATION,
+          sourceCitation: citation,
         })),
       )
       .onConflictDoUpdate({
         target: ingredients.inciName,
         set: { aliases: sql`excluded.aliases`, sourceCitation: sql`excluded.source_citation` },
-        // Only a row already attributed to the Glossary may be rewritten by this script.
-        setWhere: eq(ingredients.sourceCitation, GLOSSARY_CITATION),
+        // Only a row already attributed to an identity source may be rewritten by this script.
+        setWhere: inArray(ingredients.sourceCitation, [...IDENTITY_CITATIONS]),
       })
       .returning({ id: ingredients.id });
     written += rows.length;
   }
 
   console.log(`Done. ${written} identity rows written, 0 risk tags — by design.`);
+
+  // The point of seeding is a corpus the server will answer from, so that is what is checked.
+  const after = await readCorpus();
+  console.log(
+    `Corpus now: ${after.health.ingredients} ingredients, ${after.health.riskTagged} risk-tagged, ${after.health.rules} skin-type rules.`,
+  );
+  if (!after.health.ok) {
+    for (const problem of after.health.problems) console.error(`NOT READY: ${problem}`);
+    process.exit(1);
+  }
+  console.log('Corpus check passed: the API will answer from this data.');
 }
 
 if (require.main === module) {

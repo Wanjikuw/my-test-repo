@@ -36,7 +36,8 @@ normal skin and cannot detect allergies.
 
 - Regulation (EC) No 1223/2009 and Commission Regulation (EU) 2023/1545, reused under the
   EUR-Lex terms.
-- EU Glossary of Common Ingredient Names (Decision 96/335/EC) for names and synonyms.
+- EU Glossary of Common Ingredient Names (Decision 96/335/EC) and the European Commission's
+  CosIng database (Ingredients/Fragrance Inventory) for names and synonyms, identity only.
 - Contains information from Open Beauty Facts, made available under the Open Database
   License (ODbL) 1.0, used for barcode lookup and the coverage measurements.
 - OCR by tesseract.js with English language data from `@tesseract.js-data/eng`, served by
@@ -369,13 +370,47 @@ pnpm seed:curated     # seeds the curated fragrance-allergen + preservative-sens
 pnpm seed:obf /path/to/en_openbeautyfacts_org_products.csv    # imports the filtered ~1,552 rows
 ```
 
-`seed:curated` is a **starting list, not a finished one** — `src/db/seed/curated-risk-data.ts`
-has explicit `TODO`s for the remaining Annex III fragrance allergens and the three
-literature-curated categories (`common_irritant`, `comedogenic`, `photosensitizing`) that
-don't have a single regulatory source to pull from. That research and data entry is real
-Phase 1 work — this script gives you the pipeline, not the finished dataset.
+## Seeding and restoring the ingredient corpus
 
-**None of this has been run or tested against a real database** — I don't have your
-Supabase credentials or network access. Treat the first real run of `db:generate` /
-`db:migrate` as the actual test of this code, and expect to debug it rather than assume
-it works perfectly on the first try.
+The API answers only from a **complete** corpus. On every load it checks that it holds at least
+1,000 ingredients, the curated allergens, the skin-type rules, and a set of names found on
+nearly every label (Aqua, Water, Glycerin, Sodium Laureth Sulfate, Linalool and others; see
+`apps/api/src/matching/integrity.ts`). If any check fails, `/analyze` and `/ingredients`
+answer **503** with a message saying the label could not be checked, instead of reporting every
+ingredient as "not recognised". The server reads the database again every 30 seconds, so a
+reseed takes effect without a redeploy.
+
+Check it from anywhere, without signing in:
+
+```bash
+curl https://allergy-checker-api.onrender.com/ready
+# 200 {"status":"ready","corpus":{"ingredients":24075,...}}
+# 503 {"status":"not-ready","problems":["Only 10 ingredients are loaded; ..."]}
+```
+
+The keep-awake workflow calls `/ready` on its schedule and fails when it is not 200, so GitHub
+emails the owner.
+
+To seed from nothing, or restore, run from `apps/api` in WSL with Node 22. `DATABASE_URL` in the
+root `.env` must be **the same Supabase project as the one in Render's environment**; seeding a
+different project changes nothing the site sees.
+
+```bash
+cd apps/api
+pnpm seed:curated                 # Annex III allergens and the literature-curated lists
+pnpm seed:prohibited              # Annex II prohibited substances
+pnpm seed:skin-types              # skin-type sensitivity rules
+# Identity names: CosIng (Ingredients/Fragrance Inventory CSV) or the EU Glossary CSV.
+pnpm seed:identity --glossary ../../CosIng_Ingredients.csv --dry-run
+pnpm seed:identity --glossary ../../CosIng_Ingredients.csv
+pnpm corpus:check                 # READY, or what is missing and which command fixes it
+```
+
+`seed:identity` detects CosIng or Glossary from the file's header, skips anything the cited
+corpus already resolves, adds the label names that differ from EU INCI (Water, Eau for AQUA;
+Fragrance, Perfume for PARFUM), and finishes with the same check the API runs, exiting non-zero
+if the result would be refused. Every seed is safe to re-run.
+
+The source CSVs are not committed (`/*.csv` is ignored). The CosIng export used for the current
+corpus is the 2016 Ingredients/Fragrance Inventory, about 24,000 names, reused under the
+European Commission's reuse policy (Decision 2011/833/EU) with attribution.

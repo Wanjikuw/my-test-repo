@@ -111,7 +111,11 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
         url: request.url,
         statusCode,
       });
-      reply.status(statusCode).send({ error: 'Internal Server Error', requestId: request.id });
+      // Only an error that marks itself as safe to show gets its message through.
+      const exposed = 'expose' in error && error.expose === true;
+      reply
+        .status(statusCode)
+        .send({ error: exposed ? error.message : 'Internal Server Error', requestId: request.id });
       return;
     }
 
@@ -129,7 +133,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   }
 
   const routeOptions = options.loadContext ? { loadContext: options.loadContext } : {};
-  await server.register(healthRoutes);
+  await server.register(healthRoutes, routeOptions);
   await server.register(analyzeRoutes, routeOptions);
   await server.register(ingredientRoutes, routeOptions);
   await server.register(productRoutes, { fetch: options.fetch });
@@ -149,7 +153,8 @@ async function main() {
   await server.listen({ port, host: '0.0.0.0' });
 
   // Build the index now rather than on the first request, so a cold machine answers its
-  // first user at warm speed and a bad DATABASE_URL shows up in the boot log.
+  // first user at warm speed and a bad DATABASE_URL or an unseeded corpus shows up in the
+  // boot log, with what to run to fix it.
   loadContextLazily().then(
     (context) => server.log.info({ ingredients: context.records.length }, 'corpus loaded'),
     (err: unknown) => server.log.error({ err }, 'corpus load failed'),

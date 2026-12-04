@@ -101,9 +101,14 @@ export function foldOcrDigitSlips(normalised: string): string {
 /**
  * Fallback lookup key, with common-name inserts removed. Used only after the strict form
  * misses, because it can in principle merge two distinct chemicals.
+ *
+ * Also joins a word to the number after it with a hyphen, so `Polyquaternium 7`,
+ * `PEG 100 Stearate` and `Ceteareth 20` reach `POLYQUATERNIUM-7`, `PEG-100 STEARATE` and
+ * `CETEARETH-20`. Labels print the space as often as the hyphen; no two INCI names differ
+ * only by it.
  */
 export function looseInciName(raw: string): string {
-  return normaliseInciName(raw.replace(PARENTHETICAL, ' '));
+  return normaliseInciName(raw.replace(PARENTHETICAL, ' ')).replace(/([a-z]) (\d)/g, '$1-$2');
 }
 
 /**
@@ -197,15 +202,19 @@ export function stripTrailingPercent(text: string): string {
 const LEADING_NOISE = /^(?:[•·*\s]|[-–—]\s)+/;
 
 /**
- * Newlines, semicolons, bullets, full-width commas, and commas that are not between two
- * digits. The digit guard is what keeps `1,2-Hexanediol` in one piece.
+ * Newlines, semicolons, bullets, full-width commas, commas that are not between two
+ * digits, and a dash with space on both sides. The digit guard is what keeps
+ * `1,2-Hexanediol` in one piece.
  *
  * Both sides have to be digits for the guard to hold, hence the two alternatives rather
  * than one lookaround pair. Requiring only that neither side is a digit also swallowed
  * the comma in `CI 77491, CI 77492`, merging a colour-index run into a single name that
  * could never match.
+ *
+ * French and North African labels separate names with ` - `. A hyphen inside a name never
+ * has space on both sides (`PEG-8`, `C12-15 Alkyl Benzoate`), so only the spaced form splits.
  */
-const SEPARATOR = /(?<!\d),|,(?!\d)|[;\n\r•·，、]+/;
+const SEPARATOR = /(?<!\d),|,(?!\d)|[;\n\r•·，、]+| [-\u2013\u2014] /;
 
 function stripHeadings(text: string): string {
   const first = HEADING.exec(text);
@@ -217,7 +226,9 @@ function stripHeadings(text: string): string {
 
 /** Splits a printed list into individual names, in printed order. */
 export function parseIngredientList(label: string): string[] {
-  return stripHeadings(label.replace(INVISIBLE, ''))
+  // Runs of spaces and tabs collapse first, in one linear pass, so the spaced-dash separator
+  // can be matched as exactly ` - ` and never rescans a long run of blanks.
+  return stripHeadings(label.replace(INVISIBLE, '').replace(/[ \t]+/g, ' '))
     .replace(MAY_CONTAIN_BLOCK, ',$1,')
     .replace(MAY_CONTAIN_MARKER, ',')
     .split(SEPARATOR)
