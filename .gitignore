@@ -33,6 +33,7 @@ annexV.MD
 # reproducible from the URLs in the README, so they stay out of the repository. Windows
 # attaches the Zone.Identifier and endpoint-DLP sidecars to anything downloaded.
 /*.csv
+/cosmetics-datasets/
 *Zone.Identifier
 *.endpointdlp
 
