@@ -55,6 +55,14 @@ describe('profile controls', () => {
   it('does not ask what the skin reacts to before there is anything to say', () => {
     expect(renderToStaticMarkup(<ProfileControls />)).not.toContain('What your skin reacts to');
   });
+
+  it('asks yes or no about allergies before showing the list', () => {
+    const html = renderToStaticMarkup(<ProfileControls />);
+    expect(html).toContain('Do you have any allergies to skin or hair products?');
+    expect(html).toContain('<option value="yes">Yes</option>');
+    expect(html).toContain('<option value="no">No</option>');
+    expect(html).not.toContain('Balsam of Peru');
+  });
 });
 
 describe('account sync panel', () => {

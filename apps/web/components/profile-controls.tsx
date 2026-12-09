@@ -9,6 +9,8 @@ import {
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useProfile } from '../lib/profile';
+import { AllergyPicker } from './allergy-picker';
+import { Chip } from './chip';
 import { ProfileSync } from './profile-sync';
 
 // Only someone who asks for the questions downloads them.
@@ -23,31 +25,6 @@ const SUN_EXPOSURE: { value: SunExposure; label: string }[] = [
   { value: 'avoided', label: 'Not worn in daylight' },
 ];
 
-function Chip({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={`rounded-full border px-4 py-2 text-sm transition-colors ${
-        selected
-          ? 'border-ink bg-ink text-shell'
-          : 'border-line bg-surface text-ink hover:border-muted'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 /**
  * Skin type, sun exposure and declared allergies.
  *
@@ -61,20 +38,11 @@ export function ProfileControls() {
     skinType,
     sensitivityIssues,
     sunExposure,
-    declaredAllergies,
     setSkinType,
     toggleSensitivityIssue,
     setSunExposure,
-    addAllergy,
-    removeAllergy,
   } = useProfile();
-  const [draft, setDraft] = useState('');
   const [quizOpen, setQuizOpen] = useState<'questions' | 'camera' | null>(null);
-
-  const submitAllergy = () => {
-    addAllergy(draft);
-    setDraft('');
-  };
 
   return (
     <div className="space-y-6">
@@ -174,48 +142,7 @@ export function ProfileControls() {
         )}
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xs font-medium tracking-widest text-muted uppercase">
-          Known allergies
-        </legend>
-        <div className="mt-3 flex gap-2">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submitAllergy();
-              }
-            }}
-            placeholder="Ingredient name"
-            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-ink"
-          />
-          <button
-            type="button"
-            onClick={submitAllergy}
-            className="rounded-md border border-line px-4 py-2 text-sm hover:border-muted"
-          >
-            Add
-          </button>
-        </div>
-        {declaredAllergies.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {declaredAllergies.map((name) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  onClick={() => removeAllergy(name)}
-                  className="rounded-full border border-avoid/30 bg-avoid-wash px-3 py-1.5 text-sm text-avoid"
-                >
-                  {name} <span aria-hidden>&times;</span>
-                  <span className="sr-only">Remove</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </fieldset>
+      <AllergyPicker />
 
       <ProfileSync />
     </div>
