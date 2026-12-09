@@ -12,6 +12,7 @@ import { useProfile } from '../lib/profile';
 import { combineSkinEvidence, issuesToApply, type SkinAnalysis } from '../lib/skin-analysis';
 import { rednessLevel, shineLevel, type Level, type SkinHint } from '../lib/skin-hint';
 import { SkinPhotoStep } from './skin-photo-step';
+import { Explained } from './glossary-term';
 
 const TYPE_BLURB: Record<SkinType, string> = {
   dry: 'Skin that runs short of oil and water, and tends to feel tight or flaky.',
@@ -46,7 +47,9 @@ function Issues({ issues }: { issues: QuizResult['issues'] }) {
         {issues.map((issue) => (
           <li key={issue} className="text-sm leading-relaxed">
             <span className="font-medium">{SENSITIVITY_ISSUES[issue].label}.</span>{' '}
-            <span className="text-muted">{SENSITIVITY_ISSUES[issue].description}</span>
+            <span className="text-muted">
+              <Explained text={SENSITIVITY_ISSUES[issue].description} />
+            </span>
           </li>
         ))}
       </ul>
@@ -83,7 +86,9 @@ function PhotoReadout({ hint }: { hint: Extract<SkinHint, { status: 'ok' }> }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-sm leading-relaxed">{hint.summary}</p>
+      <p className="mt-3 text-sm leading-relaxed">
+        <Explained text={hint.summary} />
+      </p>
     </div>
   );
 }
@@ -128,7 +133,9 @@ function Outcome({
           <>
             <p className="text-xs font-medium tracking-widest text-muted uppercase">Your result</p>
             <p className="mt-2 font-serif text-2xl">{resultSentence(choices)}</p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{TYPE_BLURB[first]}</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              <Explained text={TYPE_BLURB[first]} />
+            </p>
             {first === 'sensitive' && quiz.baseType && (
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Underneath, your skin leans {quiz.baseType}.
@@ -153,7 +160,7 @@ function Outcome({
       </dl>
       {notes.map((note) => (
         <p key={note} className="mt-3 text-sm leading-relaxed">
-          {note}
+          <Explained text={note} />
         </p>
       ))}
 
@@ -164,8 +171,7 @@ function Outcome({
       {rednessSeen && (
         <div className="mt-4 border-l-2 border-line pl-4">
           <p className="text-sm leading-relaxed">
-            The cheeks looked redder than the rest of the face. A photo cannot say why, so
-            patch-test new products first, and see a doctor if the redness lasts or is sore.
+            <Explained text="The cheeks looked redder than the rest of the face. A photo cannot say why, so patch-test new products first, and see a doctor if the redness lasts or is sore." />
           </p>
           {offerRedness && (
             <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 text-sm leading-relaxed">
@@ -175,7 +181,7 @@ function Outcome({
                 onChange={(e) => setAddRedness(e.target.checked)}
                 className="mt-1 size-4 shrink-0"
               />
-              My skin often reddens or flushes. Add it to what my skin reacts to.
+              <Explained text="My skin often reddens or flushes. Add it to what my skin reacts to." />
             </label>
           )}
         </div>
@@ -296,7 +302,7 @@ export function SkinTypeQuiz({
             tabIndex={-1}
             className="mt-2 font-serif text-xl leading-snug outline-none"
           >
-            {question.prompt}
+            <Explained text={question.prompt} />
           </legend>
           <div className="mt-4 space-y-2">
             {question.options.map((option) => (
@@ -311,7 +317,7 @@ export function SkinTypeQuiz({
                   checked={answers[question.id] === option.id}
                   onChange={() => choose(question.id, option.id)}
                 />
-                {option.label}
+                <Explained text={option.label} />
               </label>
             ))}
           </div>

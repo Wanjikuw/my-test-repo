@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { detectFace, preloadFaceReader } from '../lib/face-landmarks';
 import { fileToCanvas, scaleToCanvas } from '../lib/image';
 import { analyseSkinPhoto, type SkinHint } from '../lib/skin-hint';
+import { Explained } from './glossary-term';
 
 /**
  * Long side of the frame that is analysed. Large enough that the nose region of a face at
@@ -237,8 +238,7 @@ export function SkinPhotoStep({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        Experimental. Light, camera and skin tone all change what a photo shows, and it cannot tell
-        dry skin from normal or find an allergy.
+        <Explained text="Experimental. Light, camera and skin tone all change what a photo shows, and it cannot tell dry skin from normal or find an allergy." />
       </p>
     </div>
   );

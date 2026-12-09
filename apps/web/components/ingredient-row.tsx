@@ -1,4 +1,5 @@
 import { CATEGORY_LABEL, PLACEMENT_NOTE, STATUS_LABEL, type AnnotatedName } from '../lib/annotate';
+import { Explained } from './glossary-term';
 
 const MARKER: Record<AnnotatedName['annotation'], string> = {
   flagged: 'border-l-avoid',
@@ -50,7 +51,9 @@ export function IngredientRow({ name }: { name: AnnotatedName }) {
           <span className="text-xs tracking-wide text-muted">&rarr; {name.resolved}</span>
         )}
         {name.annotation === 'unread' && (
-          <span className="text-xs tracking-wide text-unread uppercase">not in reference data</span>
+          <span className="text-xs tracking-wide text-unread uppercase">
+            <Explained text="not in reference data" />
+          </span>
         )}
       </div>
 
@@ -58,16 +61,22 @@ export function IngredientRow({ name }: { name: AnnotatedName }) {
 
       {onRecord && (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {status && <Tag strong={name.regulatoryStatus === 'prohibited'}>{status}</Tag>}
+          {status && (
+            <Tag strong={name.regulatoryStatus === 'prohibited'}>
+              <Explained text={status} />
+            </Tag>
+          )}
           {name.riskCategories.map((category) => (
-            <Tag key={category}>{CATEGORY_LABEL[category]}</Tag>
+            <Tag key={category}>
+              <Explained text={CATEGORY_LABEL[category]} />
+            </Tag>
           ))}
         </div>
       )}
 
       {name.reasons.map((reason, i) => (
         <p key={i} className="mt-2 text-sm leading-relaxed">
-          {reason.message}
+          <Explained text={reason.message} />
         </p>
       ))}
 

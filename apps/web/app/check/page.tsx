@@ -14,6 +14,7 @@ import { useProfile } from '../../lib/profile';
 import { ProfileControls } from '../../components/profile-controls';
 import { Verdict } from '../../components/verdict';
 import { IngredientRow } from '../../components/ingredient-row';
+import { Explained } from '../../components/glossary-term';
 import { LabelCapture } from '../../components/label-capture';
 import { BarcodeLookup } from '../../components/barcode-lookup';
 import { IngredientSearch } from '../../components/ingredient-search';
@@ -205,9 +206,7 @@ export default function CheckPage() {
                 ))}
               </ul>
               <p className="mt-3 text-xs text-muted">
-                Redness and reactions have many causes, and Angalia cannot tell which ingredient is
-                responsible. Patch-test a new product on a small area first, and see a doctor if a
-                reaction lasts.
+                <Explained text="Redness and reactions have many causes, and Angalia cannot tell which ingredient is responsible. Patch-test a new product on a small area first, and see a doctor if a reaction lasts." />
               </p>
             </section>
           )}
