@@ -21,6 +21,15 @@ const TYPE_BLURB: Record<SkinType, string> = {
   normal: 'Skin that is balanced: neither often tight nor often shiny.',
 };
 
+/** "Your skin type is oily", or "… is oily or combination" for a close call. */
+export function resultSentence(choices: readonly SkinType[]): string {
+  const [first, second] = choices;
+  if (first === undefined) return 'Not enough to tell';
+  return second === undefined
+    ? `Your skin type is ${first}`
+    : `Your skin type is ${first} or ${second}`;
+}
+
 const button =
   'inline-flex min-h-11 w-full items-center justify-center rounded-md px-5 py-2.5 text-sm disabled:opacity-40 sm:w-auto';
 const primary = `${button} bg-ink text-shell`;
@@ -117,10 +126,8 @@ function Outcome({
           </>
         ) : (
           <>
-            <p className="text-xs font-medium tracking-widest text-muted uppercase">
-              {choices.length > 1 ? 'Closest matches' : 'Your result'}
-            </p>
-            <p className="mt-2 font-serif text-2xl capitalize">{choices.join(' or ')}</p>
+            <p className="text-xs font-medium tracking-widest text-muted uppercase">Your result</p>
+            <p className="mt-2 font-serif text-2xl">{resultSentence(choices)}</p>
             <p className="mt-2 text-sm leading-relaxed text-muted">{TYPE_BLURB[first]}</p>
             {first === 'sensitive' && quiz.baseType && (
               <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -129,7 +136,7 @@ function Outcome({
             )}
             {choices.length > 1 && (
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                This was a close call. Choose the one that sounds more like you.
+                This was a close call. Save the one that sounds more like you.
               </p>
             )}
           </>
@@ -182,7 +189,7 @@ function Outcome({
             onClick={() => onUse(choice, addRedness)}
             className={index === 0 ? primary : secondary}
           >
-            Use {choice}
+            {choices.length === 1 ? 'Save to my profile' : `Save ${choice} to my profile`}
           </button>
         ))}
         {first === undefined && (quiz.issues.length > 0 || addRedness) && (

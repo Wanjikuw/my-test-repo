@@ -1,8 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ProfileControls } from './profile-controls';
-import { SkinTypeQuiz } from './skin-type-quiz';
+import { resultSentence, SkinTypeQuiz } from './skin-type-quiz';
 import { ProfileSync } from './profile-sync';
+
+describe('resultSentence', () => {
+  it.each(['normal', 'dry', 'oily', 'combination', 'sensitive'] as const)(
+    'states a single result as "Your skin type is %s"',
+    (type) => {
+      expect(resultSentence([type])).toBe(`Your skin type is ${type}`);
+    },
+  );
+
+  it('names both types on a close call', () => {
+    expect(resultSentence(['oily', 'combination'])).toBe('Your skin type is oily or combination');
+  });
+});
 
 describe('skin type quiz', () => {
   it('opens on the first question with every option as a radio button', () => {
