@@ -9,6 +9,7 @@ import type {
   AnalyzeResponse,
   IngredientSearchResponse,
   ProductResponse,
+  ProductSearchResponse,
   SkinType,
   SunExposure,
 } from '@allergy-checker/shared';
@@ -167,6 +168,16 @@ export function searchIngredients(
 /** The printed ingredient list for a barcode, from Open Beauty Facts via the API. */
 export function lookupProduct(barcode: string, signal: AbortSignal): Promise<ProductResponse> {
   return get<ProductResponse>(`/product/${encodeURIComponent(barcode)}`, signal);
+}
+
+/** Products whose name or brand matches, from Open Beauty Facts via the API. */
+export function searchProducts(
+  query: string,
+  page: number,
+  signal: AbortSignal,
+): Promise<ProductSearchResponse> {
+  const params = new URLSearchParams({ q: query, page: String(page) });
+  return get<ProductSearchResponse>(`/products/search?${params.toString()}`, signal);
 }
 
 /** Text read from a label photo by the online reader. Only sent after the person agrees. */

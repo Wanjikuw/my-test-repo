@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { buildServer } from '../index';
-import { MAX_INGREDIENT_CHARS } from './product';
+import {
+  MAX_INGREDIENT_CHARS,
+  MAX_QUERY_CHARS,
+  MAX_SEARCH_PAGE,
+  SEARCH_PAGE_SIZE,
+} from './product';
 
 function fakeObf(respond: (url: string) => Response | Promise<Response>) {
   const urls: string[] = [];
@@ -123,6 +128,135 @@ describe('GET /product/:barcode', () => {
       },
     });
     const res = await app.inject({ method: 'GET', url: '/product/12345678' });
+    expect(res.statusCode).toBe(401);
+    expect(urls).toHaveLength(0);
+  });
+});
+
+describe('GET /products/search', () => {
+  const page = (products: unknown[], count = products.length) => json({ count, products });
+
+  it('searches by name, and puts products that can be checked first', async () => {
+    const { impl, urls } = fakeObf(() =>
+      page([
+        { code: '4005900890504', brands: 'Nivea', product_name: 'Nivea Soft' },
+        {
+          code: '4005808890576',
+          brands: 'NIVEA',
+          product_name: 'Soft Moisturising Cream',
+          ingredients_text_en: 'Aqua, Glycerin, Parfum',
+          ingredients_text: 'Eau, Glycérine',
+        },
+      ]),
+    );
+    const res = await (
+      await server(impl)
+    ).inject({ method: 'GET', url: '/products/search?q=nivea%20soft' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      items: [
+        {
+          barcode: '4005808890576',
+          name: 'Soft Moisturising Cream',
+          brand: 'NIVEA',
+          ingredientsText: 'Aqua, Glycerin, Parfum',
+        },
+        { barcode: '4005900890504', name: 'Nivea Soft', brand: 'Nivea', ingredientsText: null },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: SEARCH_PAGE_SIZE,
+      hasMore: false,
+    });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/cgi/search.pl');
+    expect(url.searchParams.get('search_terms')).toBe('nivea soft');
+    expect(url.searchParams.get('json')).toBe('1');
+  });
+
+  it('drops entries with no usable barcode or no name, and repeats', async () => {
+    const { impl } = fakeObf(() =>
+      page([
+        { code: 'abc', product_name: 'Bad code' },
+        { code: '12345678' },
+        { code: '12345678', product_name: 'Kept' },
+        { code: '12345678', product_name: 'Duplicate' },
+      ]),
+    );
+    const res = await (await server(impl)).inject({ method: 'GET', url: '/products/search?q=ab' });
+    expect(res.json<{ items: { name: string }[] }>().items.map((i) => i.name)).toEqual(['Kept']);
+  });
+
+  it('pages through results, up to a limit', async () => {
+    const { impl, urls } = fakeObf(() => page([], 500));
+    const app = await server(impl);
+    const second = await app.inject({ method: 'GET', url: '/products/search?q=cream&page=2' });
+    expect(second.json()).toMatchObject({ page: 2, hasMore: true });
+    expect(new URL(urls[0] ?? '').searchParams.get('page')).toBe('2');
+
+    const last = await app.inject({
+      method: 'GET',
+      url: `/products/search?q=cream&page=${MAX_SEARCH_PAGE}`,
+    });
+    expect(last.json()).toMatchObject({ hasMore: false });
+  });
+
+  it('answers a repeated search from memory', async () => {
+    const { impl, urls } = fakeObf(() => page([]));
+    const app = await server(impl);
+    await app.inject({ method: 'GET', url: '/products/search?q=Shea%20Butter' });
+    await app.inject({ method: 'GET', url: '/products/search?q=shea%20%20butter' });
+    expect(urls).toHaveLength(1);
+  });
+
+  it.each(['', 'a', ' x ', 'x'.repeat(MAX_QUERY_CHARS + 1)])(
+    'refuses the query %j without calling the upstream',
+    async (q) => {
+      const { impl, urls } = fakeObf(() => page([]));
+      const res = await (
+        await server(impl)
+      ).inject({ method: 'GET', url: `/products/search?q=${encodeURIComponent(q)}` });
+      expect(res.statusCode).toBe(400);
+      expect(urls).toHaveLength(0);
+    },
+  );
+
+  it('refuses a page past the limit', async () => {
+    const { impl, urls } = fakeObf(() => page([]));
+    const res = await (
+      await server(impl)
+    ).inject({ method: 'GET', url: `/products/search?q=cream&page=${MAX_SEARCH_PAGE + 1}` });
+    expect(res.statusCode).toBe(400);
+    expect(urls).toHaveLength(0);
+  });
+
+  it('reports an upstream failure as 502 without leaking detail', async () => {
+    const down = fakeObf(() => json({}, 503));
+    const res = await (
+      await server(down.impl)
+    ).inject({ method: 'GET', url: '/products/search?q=cream' });
+    expect(res.statusCode).toBe(502);
+    expect(res.body).not.toMatch(/503/);
+
+    const garbage = fakeObf(() => new Response('<html>busy</html>'));
+    const res2 = await (
+      await server(garbage.impl)
+    ).inject({ method: 'GET', url: '/products/search?q=cream' });
+    expect(res2.statusCode).toBe(502);
+  });
+
+  it('needs a sign-in when auth is enforced', async () => {
+    const { impl, urls } = fakeObf(() => page([]));
+    const app = await buildServer({
+      logger: false,
+      rateLimit: false,
+      fetch: impl,
+      auth: async () => {
+        throw new Error('not a token');
+      },
+    });
+    const res = await app.inject({ method: 'GET', url: '/products/search?q=cream' });
     expect(res.statusCode).toBe(401);
     expect(urls).toHaveLength(0);
   });
