@@ -5,7 +5,7 @@ import { preview, productTitle } from './product-search';
 
 describe('product search', () => {
   it('sits in the barcode form, above the barcode box, without nesting a form', () => {
-    const html = renderToStaticMarkup(<BarcodeLookup onText={() => {}} />);
+    const html = renderToStaticMarkup(<BarcodeLookup onProduct={() => {}} />);
     expect(html).toContain('Search for a product by name or brand');
     expect(html).toContain('role="search"');
     expect(html).not.toContain('<form');

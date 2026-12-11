@@ -5,12 +5,18 @@ import { ApiError, lookupProduct } from '../lib/api';
 import { normaliseBarcode } from '../lib/barcode';
 import { ProductSearch, productTitle } from './product-search';
 
+export interface FoundProduct {
+  barcode: string;
+  title: string;
+  ingredientsText: string;
+}
+
 /**
- * Fill the list from a product, found by name or brand or by its barcode. The text comes
- * from Open Beauty Facts, which is entered by volunteers, so it goes into the same editable
- * box as typed text: the user can check it against the pack before anything is scored.
+ * Find a product by name or brand or by its barcode, and hand over its ingredient list. The
+ * text comes from Open Beauty Facts, which is entered by volunteers, so it also goes into the
+ * editable box: the person can compare it with the pack and check again after correcting it.
  */
-export function BarcodeLookup({ onText }: { onText: (text: string) => void }) {
+export function BarcodeLookup({ onProduct }: { onProduct: (product: FoundProduct) => void }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -32,8 +38,9 @@ export function BarcodeLookup({ onText }: { onText: (text: string) => void }) {
     setFound(null);
     try {
       const product = await lookupProduct(barcode, controller.signal);
-      onText(product.ingredientsText);
-      setFound(productTitle(product));
+      const title = productTitle(product);
+      setFound(title);
+      onProduct({ barcode: product.barcode, title, ingredientsText: product.ingredientsText });
     } catch (cause) {
       if (controller.signal.aborted) return;
       setMessage(
@@ -53,8 +60,9 @@ export function BarcodeLookup({ onText }: { onText: (text: string) => void }) {
           pending.current?.abort();
           setBusy(false);
           setMessage(null);
-          onText(item.ingredientsText);
-          setFound(productTitle(item));
+          const title = productTitle(item);
+          setFound(title);
+          onProduct({ barcode: item.barcode, title, ingredientsText: item.ingredientsText });
         }}
       />
 
@@ -93,7 +101,8 @@ export function BarcodeLookup({ onText }: { onText: (text: string) => void }) {
       <div aria-live="polite">
         {found && (
           <p className="text-sm text-muted">
-            Filled in from {found}. Compare it with the pack, then check it.
+            Found {found}. Its full ingredient list is checked against your profile below, and also
+            copied into the box above so you can correct it against the pack.
           </p>
         )}
         {message && <p className="text-sm text-avoid">{message}</p>}

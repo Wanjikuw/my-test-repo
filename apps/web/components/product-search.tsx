@@ -19,8 +19,8 @@ export function preview(text: string): string {
 
 /**
  * Find a product by name or brand when there is no barcode to hand. Results come from Open
- * Beauty Facts, which volunteers fill in, so picking one only fills the editable box: the
- * person can compare it with the pack before anything is checked.
+ * Beauty Facts, which volunteers fill in; picking one checks its list against the person's
+ * profile and also puts it in the editable box, so it can be corrected against the pack.
  */
 export function ProductSearch({
   onPick,
@@ -151,9 +151,12 @@ export function ProductSearch({
                   <p className="text-sm font-medium break-words">{title}</p>
                   <p className="text-xs text-muted tabular-nums">Barcode {item.barcode}</p>
                   {item.ingredientsText ? (
-                    <p className="mt-1 text-xs leading-relaxed break-words text-muted">
-                      {preview(item.ingredientsText)}
-                    </p>
+                    <details className="mt-1 text-xs leading-relaxed text-muted">
+                      <summary className="cursor-pointer break-words marker:text-line">
+                        {preview(item.ingredientsText)}
+                      </summary>
+                      <p className="mt-1 break-words text-ink">{item.ingredientsText}</p>
+                    </details>
                   ) : (
                     <p className="mt-1 text-xs text-muted">
                       No ingredient list yet. You can type it from the pack.
@@ -164,7 +167,7 @@ export function ProductSearch({
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    aria-label={`Use the ingredients of ${title}`}
+                    aria-label={`Check ${title} against your profile`}
                     onClick={() => {
                       const ingredientsText = item.ingredientsText;
                       if (!ingredientsText) return;
@@ -175,7 +178,7 @@ export function ProductSearch({
                       chosen ? 'bg-ink text-shell' : 'border border-line hover:border-muted'
                     }`}
                   >
-                    {chosen ? 'Selected' : 'Use this list'}
+                    {chosen ? 'Checked' : 'Check this product'}
                   </button>
                 )}
               </li>
