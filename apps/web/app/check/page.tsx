@@ -16,7 +16,8 @@ import { Verdict } from '../../components/verdict';
 import { IngredientRow } from '../../components/ingredient-row';
 import { Explained } from '../../components/glossary-term';
 import { LabelCapture } from '../../components/label-capture';
-import { BarcodeLookup } from '../../components/barcode-lookup';
+import { BarcodeLookup, type FoundProduct } from '../../components/barcode-lookup';
+import { checkedFor } from '../../lib/checked-for';
 import { IngredientSearch } from '../../components/ingredient-search';
 
 function listed(names: string[]): string {
@@ -38,6 +39,9 @@ export default function CheckPage() {
   const [duplicate, setDuplicate] = useState<string | null>(null);
   // Set once a check has been waiting long enough that the reason is worth giving.
   const [slow, setSlow] = useState(false);
+  // The product the last check came from, while the text checked is still its list.
+  const [product, setProduct] = useState<FoundProduct | null>(null);
+  const [checked, setChecked] = useState<string | null>(null);
   const resultRef = useRef<HTMLElement>(null);
   const record = useHistory((s) => s.record);
 
@@ -66,6 +70,7 @@ export default function CheckPage() {
         { onSlow: () => setSlow(true) },
       );
       setResult(analysed);
+      setChecked(text);
       record({
         at: new Date().toISOString(),
         label: text,
@@ -84,6 +89,7 @@ export default function CheckPage() {
   }
 
   const names = result ? annotate(result) : [];
+  const fromProduct = product && checked === product.ingredientsText ? product : null;
   const unresolved = result?.profile.unresolvedAllergies ?? [];
   const notes = result ? issueNotes(result.matched, sensitivityIssues) : [];
   const report = result
@@ -134,9 +140,11 @@ export default function CheckPage() {
           </div>
           <div className="mt-4">
             <BarcodeLookup
-              onText={(text) => {
-                setLabel(text);
+              onProduct={(found) => {
+                setLabel(found.ingredientsText);
                 setDuplicate(null);
+                setProduct(found);
+                void check(found.ingredientsText);
               }}
             />
           </div>
@@ -182,6 +190,16 @@ export default function CheckPage() {
 
       {result && (
         <section ref={resultRef} tabIndex={-1} aria-label="Result" className="mt-12 outline-none">
+          {fromProduct && (
+            <div className="mb-4">
+              <p className="text-xs font-medium tracking-widest text-muted uppercase">Product</p>
+              <p className="mt-1 font-serif text-2xl break-words">{fromProduct.title}</p>
+              <p className="text-xs text-muted tabular-nums">Barcode {fromProduct.barcode}</p>
+            </div>
+          )}
+          <p className="mb-4 text-sm leading-relaxed text-muted">
+            {checkedFor(result.profile, declaredAllergies.length)}
+          </p>
           <Verdict
             result={result}
             flagged={names.filter((n) => n.annotation === 'flagged').map((n) => n.printed)}
